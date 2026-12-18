@@ -4,10 +4,7 @@ Each file in this folder is one task. A spec says **what** the system must do,
 not how to build it. You decide the design, write it down, and prove it with the
 tests.
 
-**Before any spec, connect to Nexus.** Set `NEXUS_API_KEY` and `NEXUS_MODEL` in
-`.env` and make `pytest -m nexus` pass (see the main README, section 1). Every
-spec is then tested offline by its test file, and proven on the real model by
-your traces.
+Every spec is tested offline by its test file. No API key is needed.
 
 SPEC-01 to SPEC-06 are the **core** and are required. SPEC-07 to SPEC-10 are
 **stretch** specs for extra credit; each one is independent of the others.

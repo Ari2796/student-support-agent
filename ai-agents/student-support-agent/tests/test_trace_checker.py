@@ -1,4 +1,4 @@
-"""The trace checker (scripts/check_traces.py) accepts real Nexus runs and rejects others."""
+"""The trace checker (scripts/check_traces.py) accepts complete traces and rejects others."""
 
 from __future__ import annotations
 
@@ -14,13 +14,12 @@ spec = importlib.util.spec_from_file_location(
 check_traces = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(check_traces)  # type: ignore[union-attr]
 
-HOST = "nexusapi.navigatelabs.ai"
-NEXUS = {"provider": "nexus", "model": "m", "endpoint": f"https://{HOST}/chat/completions"}
+OFFLINE = {"provider": "offline", "model": None, "endpoint": None}
 
 
 def trace(*events: dict, llm: dict | None = None, **extra) -> dict:  # type: ignore[type-arg]
-    llm_call = {"type": "llm_call", "response_id": "resp-1"}
-    return {"llm": llm or NEXUS, "events": [llm_call, *events], "status": "answered",
+    llm_call = {"type": "llm_call"}
+    return {"llm": llm or OFFLINE, "events": [llm_call, *events], "status": "answered",
             "final_reply": "ok", "user_input": "hi", **extra}
 
 
@@ -43,33 +42,30 @@ def valid_set() -> dict[str, dict]:  # type: ignore[type-arg]
     }
 
 
-def test_four_valid_nexus_traces_pass(tmp_path: Path) -> None:
+def test_four_valid_traces_pass(tmp_path: Path) -> None:
     write_all(tmp_path / "logs", valid_set())
-    ok, report = check_traces.check_logs(tmp_path / "logs", HOST)
+    ok, report = check_traces.check_logs(tmp_path / "logs")
     assert ok, report
 
 
-def test_offline_or_foreign_traces_are_rejected(tmp_path: Path) -> None:
+def test_traces_without_model_calls_are_rejected(tmp_path: Path) -> None:
     traces = valid_set()
-    traces["01_rag_policy_query.json"]["llm"] = {"provider": "offline", "model": None,
-                                                 "endpoint": None}
-    traces["03_multi_step_tools.json"]["llm"] = {
-        **NEXUS, "endpoint": "https://api.example.com/v1/chat/completions"}
+    traces["01_rag_policy_query.json"]["events"] = [
+        e for e in traces["01_rag_policy_query.json"]["events"] if e["type"] != "llm_call"]
     write_all(tmp_path / "logs", traces)
-    ok, report = check_traces.check_logs(tmp_path / "logs", HOST)
+    ok, report = check_traces.check_logs(tmp_path / "logs")
     assert not ok
-    assert any("nexus" in p for p in report["01_rag_policy_query.json"])
-    assert any(HOST in p for p in report["03_multi_step_tools.json"])
+    assert "no llm_call events" in report["01_rag_policy_query.json"]
 
 
-def test_missing_response_ids_and_scenarios_are_reported(tmp_path: Path) -> None:
+def test_missing_traces_and_scenarios_are_reported(tmp_path: Path) -> None:
     traces = valid_set()
-    traces["04_approval.json"]["events"][0].pop("response_id")
+    traces["04_approval.json"] = trace()
     traces["05_simulated_failure.json"] = trace(tool("check_timetable"))
     del traces["03_multi_step_tools.json"]
     write_all(tmp_path / "logs", traces)
-    ok, report = check_traces.check_logs(tmp_path / "logs", HOST)
+    ok, report = check_traces.check_logs(tmp_path / "logs")
     assert not ok
     assert report["03_multi_step_tools.json"] == ["missing (required)"]
-    assert any("response_id" in p for p in report["04_approval.json"])
+    assert any("approve" in p for p in report["04_approval.json"])
     assert any("SUPPORT_AGENT_FAULTS" in p for p in report["05_simulated_failure.json"])

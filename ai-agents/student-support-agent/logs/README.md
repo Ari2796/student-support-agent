@@ -12,14 +12,14 @@ required; the voice trace is extra credit with SPEC-09.
 | `04_approval.json` | An action that waits for, then gets, the student's approval | Core |
 | `05_simulated_failure.json` | A tool failure handled without crashing (`SUPPORT_AGENT_FAULTS`) | Core |
 
-Run these on the Nexus API (`LLM_PROVIDER=nexus`). Each trace records which
-model client ran the turn, and each model call records the id Nexus returned:
+Record them offline (`LLM_PROVIDER=offline`). For example:
 
-```json
-"llm": {"provider": "nexus", "model": "<your model>",
-        "endpoint": "https://nexusapi.navigatelabs.ai/chat/completions"},
-"events": [{"type": "llm_call", "response_id": "<id from Nexus>", ...}, ...]
-```
+| Trace | Try |
+|---|---|
+| 01 | *"What is the minimum attendance needed to write exams?"* |
+| 03 | *"What fees do I owe, and what is the rule on fee dues?"* |
+| 04 | *"I lost my lab record, please raise a ticket"*, then *"yes"* (keep the "yes" turn) |
+| 05 | Set `SUPPORT_AGENT_FAULTS=check_timetable:unavailable:1`, then *"Show my exam timetable"* |
 
 Check your traces before you submit:
 
@@ -27,10 +27,8 @@ Check your traces before you submit:
 python scripts/check_traces.py
 ```
 
-It fails a trace that was not run on Nexus (offline or another provider, or a
-different endpoint), has a model call without a response id, or does not show
-its scenario: `search_policy` for 01, two or more different tools for 03, an
-approved `approval_decision` for 04 (save the turn where you said yes), and a
-failed or retried tool call for 05.
+It fails a trace that is missing, is not valid JSON, has no model call, or does
+not show its scenario: `search_policy` for 01, two or more different tools for
+03, an approved `approval_decision` for 04, and a failed or retried tool call for 05.
 
 The next module evaluates your system from these traces, so keep them unedited.

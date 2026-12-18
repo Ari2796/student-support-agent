@@ -27,12 +27,9 @@ embeddings = [
 where = ["src"]
 
 [tool.pytest.ini_options]
-addopts = "-q -m 'not nexus'"
+addopts = "-q"
 testpaths = ["tests"]
 pythonpath = ["src", "tests"]
-markers = [
-    "nexus: live checks that call the real Nexus API (run with `pytest -m nexus`)",
-]
 
 [tool.ruff]
 line-length = 100

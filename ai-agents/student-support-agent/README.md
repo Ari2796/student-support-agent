@@ -28,9 +28,9 @@ in a pilot** and **six features the team still needs**. Your job is to fix and
 build them from the specifications in [`specs/`](specs/README.md), and to
 explain every change in a live viva.
 
-Everything runs on the **Nexus API**. Connecting the agent to Nexus is required
-before any spec, and it is checked automatically: live tests call the real API,
-and every submitted trace must record a Nexus model call (section 1).
+The whole assignment runs **offline**: no API key or model calls are needed.
+The spec tests use a scripted model, and the agent runs on a built-in offline
+model for your demos and traces.
 
 The work is split into a **core** of six specs that everyone must finish, and
 four **stretch** specs for extra credit. The stretch specs are independent, so
@@ -95,41 +95,14 @@ The core project has no runtime dependencies. Optional extras:
 cp .env.example .env        # Windows: copy .env.example .env
 ```
 
-The agent uses the **Nexus API** for real runs. Fill in `.env`:
-
-```bash
-LLM_PROVIDER=nexus
-NEXUS_API_KEY=your-nexus-api-key
-NEXUS_BASE_URL=https://nexusapi.navigatelabs.ai
-NEXUS_MODEL=model-name-from-your-nexus-account
-```
-
-The client is `src/support_agent/llm/nexus_client.py`. It sends
-`POST {NEXUS_BASE_URL}/chat/completions` with a Bearer token (no `/v1` in the
-base URL). Use only the Nexus API for this assignment; do not add other
-providers. To explore the code without a key, set `LLM_PROVIDER=offline`.
+Keep `LLM_PROVIDER=offline` in `.env`. The offline model is a keyword-based
+stand-in that picks tools and summarises their results. It is enough to run the
+agent, test your fixes end to end and record your traces. No API key is needed.
 Never commit `.env`.
 
-**Connect to Nexus (required)**
-
-Check the connection, then run the live Nexus checks:
-
-```bash
-python -m support_agent ping      # prints the provider, endpoint, response id and a reply
-pytest -m nexus                   # 4 live checks against the real Nexus API
-```
-
-`pytest -m nexus` makes a few real, billable requests. It checks that:
-
-1. the endpoint is `https://nexusapi.navigatelabs.ai/chat/completions`;
-2. Nexus answers a simple request and returns a response id;
-3. the agent calls a record tool (`check_fee_status`) through Nexus, and its
-   trace records the Nexus provider and a response id for every model call;
-4. the agent calls `search_policy` through Nexus for a policy question.
-
-These checks must pass before you submit. They fail, rather than skip, when
-`NEXUS_API_KEY` or `NEXUS_MODEL` is missing. A plain `pytest` run leaves them
-out, so the spec tests stay fast and free.
+The Nexus API client (`src/support_agent/llm/nexus_client.py`) is still part of
+the code base, and its offline tests must keep passing. Do not add other model
+providers.
 
 **Check the starting state**
 
@@ -170,12 +143,11 @@ student-support-agent/
 ├── prompts/            versioned prompts (system_v1, router_v1)
 ├── data/               mock students, timetable and policy documents
 ├── specs/              the ten task specifications
-├── tests/              existing-behaviour tests, one test file per spec,
-│                       live/ (Nexus API checks, `pytest -m nexus`)
+├── tests/              existing-behaviour tests and one test file per spec
 ├── docs/               architecture guide and DESIGN template
 ├── samples/audio/      offline voice inputs
 ├── logs/               your submitted traces
-└── scripts/            check_traces.py (Nexus trace checker), submission packaging
+└── scripts/            check_traces.py (trace checker), submission packaging
 ```
 
 Read [`docs/architecture.md`](docs/architecture.md) before you start.
@@ -184,8 +156,8 @@ Read [`docs/architecture.md`](docs/architecture.md) before you start.
 
 | Day | Work | Checkpoint |
 |---|---|---|
-| 1 | Set up, connect to Nexus (`ping`, `pytest -m nexus`), `DESIGN.md`, SPEC-01 to SPEC-04 | Nexus checks pass; all four bugs fixed |
-| 2 | SPEC-05, SPEC-06, four core traces on Nexus, README notes | Core tests pass; `check_traces.py` passes |
+| 1 | Set up, `DESIGN.md`, SPEC-01 to SPEC-04 | All four bugs fixed; their tests pass |
+| 2 | SPEC-05, SPEC-06, four core traces, README notes | Core tests pass; `check_traces.py` passes |
 | 3 (optional) | Stretch specs in any order (SPEC-07, SPEC-10, SPEC-09, SPEC-08), voice trace | Extra credit; submit by the deadline either way |
 
 If you finish the core on Day 2, you may submit then. Day 3 is for stretch work
@@ -201,9 +173,8 @@ pytest tests/test_existing_behavior.py tests/test_nexus_client.py tests/test_tra
 
 - **Specs first.** Plan each spec in `DESIGN.md` (copy
   [`docs/DESIGN_TEMPLATE.md`](docs/DESIGN_TEMPLATE.md)) before you code it.
-- **Nexus only.** Use the provided Nexus client, `NEXUS_BASE_URL` and your own
-  `NEXUS_API_KEY`. Do not add other model providers or point the base URL
-  anywhere else. Traces from other providers fail the trace check.
+- **No new model providers.** Run the agent offline. Do not add other model
+  clients or call external APIs.
 - **No black-box frameworks.** Do not add LangChain, LlamaIndex, CrewAI or
   similar. Keep the loop, retrieval and state management in your own code.
 - **Do not weaken the tests.** Do not edit or delete the provided tests. Add
@@ -223,18 +194,17 @@ pytest tests/test_existing_behavior.py tests/test_nexus_client.py tests/test_tra
 2. **`DESIGN.md`**, filled in from the template.
 3. **Four core traces in `logs/`**, named as in [`logs/README.md`](logs/README.md):
    a cited policy query, a multi-step query, an approval and a simulated
-   failure. A voice trace is extra credit with SPEC-09. Run them on Nexus and
-   check them with `python scripts/check_traces.py`.
+   failure. A voice trace is extra credit with SPEC-09. Record them with
+   `LLM_PROVIDER=offline` and check them with `python scripts/check_traces.py`.
 4. **`README.md` notes:** add a short "My notes" section at the end of this
-   file with the Nexus model you used, sample commands and where your agent still fails.
+   file with sample commands and where your agent still fails.
 5. **The submission package:**
 
    ```bash
    python scripts/package_submission.py <your-roll-number>
    ```
 
-   It also runs `pytest -m nexus` and the trace checker, and records both
-   results in the manifest. Upload `submission/submitted.zip` and
+   It also runs the trace checker and records the result in the manifest. Upload `submission/submitted.zip` and
    `submission/submission-manifest.json`.
 
 ## 6. Definition of done
@@ -245,9 +215,8 @@ pytest tests/test_existing_behavior.py tests/test_nexus_client.py tests/test_tra
   still fail.
 - `ruff check .` passes.
 - Each completed spec's acceptance criteria are met, including the `DESIGN.md` notes.
-- `pytest -m nexus` passes with your own Nexus key and model.
-- `python scripts/check_traces.py` passes: the four core traces come from real
-  runs on the Nexus API, with the Nexus endpoint and a response id for every model call.
+- `python scripts/check_traces.py` passes: the four core traces exist and each
+  shows its scenario.
 - You can explain and debug any part of the flow live.
 
 Formal LLM evaluations are not part of this assignment. Keep your traces clean:
