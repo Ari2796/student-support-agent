@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from support_agent.rag.text import slugify
+from support_agent.rag.text import normalize_space, slugify, split_sentences
 
 
 @dataclass(frozen=True)
@@ -41,21 +41,80 @@ def chunk_markdown(
 ) -> list[Chunk]:
     """Return the chunks of one markdown document, in document order."""
     title = document_title(text, source)
-    chunks: list[Chunk] = []
+    sections: list[tuple[str, list[str]]] = []
     heading = title
-    buffer = ""
+    lines: list[str] = []
+
     for line in text.splitlines():
         stripped = line.strip()
         if stripped.startswith("#"):
+            if lines:
+                sections.append((heading, lines))
+                lines = []
             heading = stripped.lstrip("#").strip()
             continue
-        if not stripped:
+        if stripped:
+            lines.append(stripped)
+    if lines:
+        sections.append((heading, lines))
+
+    chunks: list[Chunk] = []
+    for section_heading, section_lines in sections:
+        body = normalize_space(" ".join(section_lines))
+        units: list[str] = []
+        for sentence in split_sentences(body):
+            units.extend(_split_long_sentence(sentence, max_chars))
+        if not units:
             continue
-        if buffer and len(buffer) + len(stripped) + 1 > max_chars:
-            chunks.append(_make_chunk(source, title, heading, buffer, chunks))
-            buffer = buffer[-overlap:]
-        buffer = f"{buffer} {stripped}".strip()
+
+        current: list[str] = []
+        for unit in units:
+            candidate = " ".join([*current, unit]) if current else unit
+            if current and len(candidate) > max_chars:
+                chunks.append(
+                    _make_chunk(source, title, section_heading, " ".join(current), chunks)
+                )
+                overlap_sentences = _take_overlap(current, overlap)
+                while overlap_sentences and len(" ".join([*overlap_sentences, unit])) > max_chars:
+                    overlap_sentences.pop(0)
+                current = [*overlap_sentences, unit]
+            else:
+                current.append(unit)
+        if current:
+            chunks.append(
+                _make_chunk(source, title, section_heading, " ".join(current), chunks)
+            )
     return chunks
+
+
+def _split_long_sentence(sentence: str, max_chars: int) -> list[str]:
+    if len(sentence) <= max_chars:
+        return [sentence]
+    parts: list[str] = []
+    current = ""
+    for word in sentence.split():
+        candidate = f"{current} {word}".strip()
+        if current and len(candidate) > max_chars:
+            parts.append(current)
+            current = word
+        else:
+            current = candidate
+    if current:
+        parts.append(current)
+    return parts
+
+
+def _take_overlap(sentences: list[str], overlap: int) -> list[str]:
+    if overlap <= 0:
+        return []
+    kept: list[str] = []
+    for sentence in reversed(sentences):
+        candidate = [sentence, *kept]
+        if len(" ".join(candidate)) <= overlap:
+            kept = candidate
+        else:
+            break
+    return kept
 
 
 def _make_chunk(

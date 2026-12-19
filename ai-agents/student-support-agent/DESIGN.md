@@ -25,14 +25,15 @@ The flow matches `docs/architecture.md`. Core guardrails (student isolation, app
 
 ## 3. Retrieval
 
-*(To be updated during SPEC-02 and SPEC-05.)*
+- **Chunking (SPEC-02):** Default `max_chars=500` and `overlap=80` suit these concise BIT policy markdown docs because most sections fit cleanly in 1–2 chunks (keeping a full rule together with its citation id like `fee_policy#5-hall-ticket-withholding:0`) while ~80 chars of whole-sentence overlap preserves context across long multi-sentence sections without splitting mid-word.
+- *(BM25 / Hybrid parameters to be added in SPEC-05.)*
 
 ## 4. Per-spec plan
 
 | Spec | Cause (bugs) or approach (features) | Files changed | Edge cases handled |
 |---|---|---|---|
 | SPEC-01 | `resolve_student_id()` trusted model-supplied `student_id`; `MemoryStore.recent_tickets()` lacked `WHERE student_id = ?`. Enforce signed-in student id in Python, emit `guardrail` trace event (`rule="student_isolation"`), and filter tickets in SQL. | `guardrails/access.py`, `memory/store.py` | Missing/empty/whitespace `student_id`, case-insensitive matching, `ctx.trace is None` in unit tests, zero leaked fields in errors/traces. |
-| SPEC-02 | | | |
+| SPEC-02 | `chunk_markdown()` never flushed at heading changes or EOF, sliced raw characters (`buffer[-overlap:]`) mid-word, and didn't split at sentence boundaries. Parse sections first, split via `split_sentences`, pack up to `max_chars`, and carry whole-sentence overlap within the same section only. | `rag/chunker.py` | Last section at EOF, empty sections, doc title intro text, single sentence > `max_chars` (split between words), last sentence > `overlap` (no overlap), overlap shrunk if it blocks the next new sentence. |
 | SPEC-03 | | | |
 | SPEC-04 | | | |
 | SPEC-05 | | | |
