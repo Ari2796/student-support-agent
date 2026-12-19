@@ -35,7 +35,7 @@ The flow matches `docs/architecture.md`. Core guardrails (student isolation, app
 | SPEC-01 | `resolve_student_id()` trusted model-supplied `student_id`; `MemoryStore.recent_tickets()` lacked `WHERE student_id = ?`. Enforce signed-in student id in Python, emit `guardrail` trace event (`rule="student_isolation"`), and filter tickets in SQL. | `guardrails/access.py`, `memory/store.py` | Missing/empty/whitespace `student_id`, case-insensitive matching, `ctx.trace is None` in unit tests, zero leaked fields in errors/traces. |
 | SPEC-02 | `chunk_markdown()` never flushed at heading changes or EOF, sliced raw characters (`buffer[-overlap:]`) mid-word, and didn't split at sentence boundaries. Parse sections first, split via `split_sentences`, pack up to `max_chars`, and carry whole-sentence overlap within the same section only. | `rag/chunker.py` | Last section at EOF, empty sections, doc title intro text, single sentence > `max_chars` (split between words), last sentence > `overlap` (no overlap), overlap shrunk if it blocks the next new sentence. |
 | SPEC-03 | `run_turn()` executed only `response.tool_calls[0]`, stamped `tool_calls[-1].id` on the result, and raised `RuntimeError` at `max_steps`. Iterate over every call in order with its own `call.id`, pause on the first approval-requiring call while marking later calls `SKIPPED_AWAITING_APPROVAL`, and return `STEP_LIMIT_REPLY` with status `step_limit`. | `agent_loop/loop.py` | Multi-tool step ordering, mismatched `tool_call_id`, mixed read + approval + trailing calls (including multiple approval calls), unknown tool errors, step limit fallback traced and added to history. |
-| SPEC-04 | | | |
+| SPEC-04 | `parse_decision()` used substring matching and checked approve words before deny; `ApprovalGate` cached tool names globally across turns and sessions; `AgentResult.pending_action` shared the mutable dict with `session.pending_action`; unclear replies never terminated. Use regex word boundaries with deny-first precedence, require approval on every state-changing call, deep-copy `PendingAction`, and cancel with `NO_CONFIRMATION` on the 3rd unclear reply. | `guardrails/approval.py`, `agent_loop/loop.py` | `"book"`/`"yesterday"`/`"know"`, `"yes... actually no"`, `"No, don't book it"`, empty/question replies, approval reuse within and across sessions, mutated `result.pending_action.arguments`, 3 unclear replies in a row. |
 | SPEC-05 | | | |
 | SPEC-06 | | | |
 | SPEC-07 | Stretch (not started yet) | | |
@@ -49,7 +49,12 @@ Not modified (core scope only; SPEC-09 is stretch).
 
 ## 6. Failure and approval paths
 
-*(To be updated during SPEC-04 and SPEC-06.)*
+- **Approval vocabulary (SPEC-04):**
+  - *Approve:* `yes`, `ok`, `okay`, `sure`, `confirm`, `go ahead`, `proceed`
+  - *Deny:* `no`, `nope`, `nah`, `cancel`, `stop`, `don't`, `do not`, `never`, `decline`, `skip`
+  - *Precedence:* Any deny match wins over any approve match; whole-word/phrase regex boundaries prevent substring false positives.
+  - *Ambiguous case:* A reply like *"Yes, please cancel it"* contains both words—deny wins safely (fail closed), and a polite hedge like *"maybe later"* or *"I'll think about it"* returns `unclear`, re-asking *"Please reply yes or no."* up to twice before cancelling with `NO_CONFIRMATION` on the 3rd unclear reply.
+- **Tool failures (SPEC-06):** *(to be updated next.)*
 
 ## 7. Known weaknesses
 

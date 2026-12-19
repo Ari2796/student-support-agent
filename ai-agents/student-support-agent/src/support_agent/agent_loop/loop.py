@@ -156,7 +156,8 @@ class Agent:
                         call, describe_action(call.name, call.arguments)
                     )
                     session.pending_action = pending
-                    trace.event("approval_requested", action=pending.__dict__)
+                    session.unclear_replies = 0
+                    trace.event("approval_requested", action=pending.clone().__dict__)
                     continue
                 result = self.executor.execute(call, ctx)
                 tools_used.append(call.name)
@@ -168,7 +169,7 @@ class Agent:
                     trace,
                     approval_question(pending),
                     "awaiting_approval",
-                    pending=pending,
+                    pending=pending.clone(),
                     tools_used=tools_used,
                 )
 
@@ -190,10 +191,21 @@ class Agent:
         decision = parse_decision(user_text)
         trace.event("approval_decision", decision=decision, action_id=pending.action_id)
         if decision == "unclear":
-            return self._finish(
-                trace, approval_question(pending), "awaiting_approval",
-                pending=pending, tools_used=tools_used,
-            )
+            session.unclear_replies += 1
+            if session.unclear_replies < 3:
+                return self._finish(
+                    trace, approval_question(pending), "awaiting_approval",
+                    pending=pending.clone(), tools_used=tools_used,
+                )
+            session.history.append(tool_message(
+                pending.call_id, pending.tool,
+                '{"ok": false, "error": {"code": "NO_CONFIRMATION", '
+                '"message": "Cancelled because no clear confirmation was received.", '
+                '"retryable": false}}',
+            ))
+            session.pending_action = None
+            session.unclear_replies = 0
+            return None
         if decision == "approve":
             self.approval_gate.record_approval(pending)
             result = self.executor.execute(pending.to_call(), ctx)
@@ -207,6 +219,7 @@ class Agent:
                 '"message": "The student chose not to go ahead.", "retryable": false}}',
             ))
         session.pending_action = None
+        session.unclear_replies = 0
         return None
 
     def _tool_context(self, session: Session, trace: TurnTrace) -> ToolContext:
