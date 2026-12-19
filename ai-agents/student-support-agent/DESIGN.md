@@ -34,7 +34,7 @@ The flow matches `docs/architecture.md`. Core guardrails (student isolation, app
 |---|---|---|---|
 | SPEC-01 | `resolve_student_id()` trusted model-supplied `student_id`; `MemoryStore.recent_tickets()` lacked `WHERE student_id = ?`. Enforce signed-in student id in Python, emit `guardrail` trace event (`rule="student_isolation"`), and filter tickets in SQL. | `guardrails/access.py`, `memory/store.py` | Missing/empty/whitespace `student_id`, case-insensitive matching, `ctx.trace is None` in unit tests, zero leaked fields in errors/traces. |
 | SPEC-02 | `chunk_markdown()` never flushed at heading changes or EOF, sliced raw characters (`buffer[-overlap:]`) mid-word, and didn't split at sentence boundaries. Parse sections first, split via `split_sentences`, pack up to `max_chars`, and carry whole-sentence overlap within the same section only. | `rag/chunker.py` | Last section at EOF, empty sections, doc title intro text, single sentence > `max_chars` (split between words), last sentence > `overlap` (no overlap), overlap shrunk if it blocks the next new sentence. |
-| SPEC-03 | | | |
+| SPEC-03 | `run_turn()` executed only `response.tool_calls[0]`, stamped `tool_calls[-1].id` on the result, and raised `RuntimeError` at `max_steps`. Iterate over every call in order with its own `call.id`, pause on the first approval-requiring call while marking later calls `SKIPPED_AWAITING_APPROVAL`, and return `STEP_LIMIT_REPLY` with status `step_limit`. | `agent_loop/loop.py` | Multi-tool step ordering, mismatched `tool_call_id`, mixed read + approval + trailing calls (including multiple approval calls), unknown tool errors, step limit fallback traced and added to history. |
 | SPEC-04 | | | |
 | SPEC-05 | | | |
 | SPEC-06 | | | |
