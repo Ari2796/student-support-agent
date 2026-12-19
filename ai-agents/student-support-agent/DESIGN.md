@@ -26,7 +26,12 @@ The flow matches `docs/architecture.md`. Core guardrails (student isolation, app
 ## 3. Retrieval
 
 - **Chunking (SPEC-02):** Default `max_chars=500` and `overlap=80` suit these concise BIT policy markdown docs because most sections fit cleanly in 1–2 chunks (keeping a full rule together with its citation id like `fee_policy#5-hall-ticket-withholding:0`) while ~80 chars of whole-sentence overlap preserves context across long multi-sentence sections without splitting mid-word.
-- *(BM25 / Hybrid parameters to be added in SPEC-05.)*
+- **Hybrid retrieval (SPEC-05):** Switched default `SUPPORT_AGENT_RETRIEVER` in `config.py` from `vector` to `hybrid`. Using `alpha=0.5`, `bm25_scale=4.0`, and `min_score=0.15` balances exact keyword matches (like form codes) with vector similarity while cleanly filtering off-topic queries:
+  - `"hall ticket withheld fee dues"` → `fee_policy#5-hall-ticket-withholding:0` (**0.6580**) — match
+  - `"lab record deadline"` → `lab_manual#5-lost-records:0` (**0.4560**) — match
+  - `"Form AC-7"` → `academic_regulations#3-condonation-of-attendance:0` (**0.3056**) — match
+  - `"weather forecast for Tokyo tomorrow"` → top raw score **0.0260** — filtered (`[]`)
+  - `"best biryani near Coimbatore bus stand"` → top raw score **0.0241** — filtered (`[]`)
 
 ## 4. Per-spec plan
 
@@ -36,7 +41,7 @@ The flow matches `docs/architecture.md`. Core guardrails (student isolation, app
 | SPEC-02 | `chunk_markdown()` never flushed at heading changes or EOF, sliced raw characters (`buffer[-overlap:]`) mid-word, and didn't split at sentence boundaries. Parse sections first, split via `split_sentences`, pack up to `max_chars`, and carry whole-sentence overlap within the same section only. | `rag/chunker.py` | Last section at EOF, empty sections, doc title intro text, single sentence > `max_chars` (split between words), last sentence > `overlap` (no overlap), overlap shrunk if it blocks the next new sentence. |
 | SPEC-03 | `run_turn()` executed only `response.tool_calls[0]`, stamped `tool_calls[-1].id` on the result, and raised `RuntimeError` at `max_steps`. Iterate over every call in order with its own `call.id`, pause on the first approval-requiring call while marking later calls `SKIPPED_AWAITING_APPROVAL`, and return `STEP_LIMIT_REPLY` with status `step_limit`. | `agent_loop/loop.py` | Multi-tool step ordering, mismatched `tool_call_id`, mixed read + approval + trailing calls (including multiple approval calls), unknown tool errors, step limit fallback traced and added to history. |
 | SPEC-04 | `parse_decision()` used substring matching and checked approve words before deny; `ApprovalGate` cached tool names globally across turns and sessions; `AgentResult.pending_action` shared the mutable dict with `session.pending_action`; unclear replies never terminated. Use regex word boundaries with deny-first precedence, require approval on every state-changing call, deep-copy `PendingAction`, and cancel with `NO_CONFIRMATION` on the 3rd unclear reply. | `guardrails/approval.py`, `agent_loop/loop.py` | `"book"`/`"yesterday"`/`"know"`, `"yes... actually no"`, `"No, don't book it"`, empty/question replies, approval reuse within and across sessions, mutated `result.pending_action.arguments`, 3 unclear replies in a row. |
-| SPEC-05 | | | |
+| SPEC-05 | Implemented Okapi `BM25Index`, `HybridRetriever` (`alpha * max(0, cos) + (1 - alpha) * bm25/(bm25+scale)` with `min_score`, one chunk per section), `verify_citations()`, and wired grounding trace events + per-turn `allowed_citations` into `Agent.run_turn()`. Switched default retriever in `config.py` to `hybrid`. | `rag/bm25.py`, `rag/retriever.py`, `guardrails/grounding.py`, `agent_loop/loop.py`, `config.py` | Empty index/query, unseen query terms (0.0), negative cosine clamped to 0, dedup per section, answers with no citations left untouched, mixed valid+invalid citations stripped with leading space, all-invalid replaced with `NOT_FOUND_REPLY`. |
 | SPEC-06 | | | |
 | SPEC-07 | Stretch (not started yet) | | |
 | SPEC-08 | Stretch (not started yet) | | |

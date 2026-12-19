@@ -21,5 +21,40 @@ class GroundingResult:
     replaced: bool = False
 
 
+_CITATION_WITH_SPACE = re.compile(r" ?\[([a-z0-9_]+#[a-z0-9-]+:\d+)\]")
+
+
 def verify_citations(answer: str, allowed_ids: set[str]) -> GroundingResult:
-    raise NotImplementedError("SPEC-05: verify citations against retrieved chunks")
+    valid: list[str] = []
+    invalid: list[str] = []
+    for match in CITATION_PATTERN.finditer(answer):
+        citation_id = match.group(1)
+        if citation_id in allowed_ids:
+            if citation_id not in valid:
+                valid.append(citation_id)
+        else:
+            if citation_id not in invalid:
+                invalid.append(citation_id)
+
+    if not valid and not invalid:
+        return GroundingResult(
+            answer=answer, valid_citations=[], invalid_citations=[], replaced=False
+        )
+    if not valid:
+        return GroundingResult(
+            answer=NOT_FOUND_REPLY,
+            valid_citations=[],
+            invalid_citations=invalid,
+            replaced=True,
+        )
+
+    cleaned = _CITATION_WITH_SPACE.sub(
+        lambda m: m.group(0) if m.group(1) in allowed_ids else "",
+        answer,
+    )
+    return GroundingResult(
+        answer=cleaned,
+        valid_citations=valid,
+        invalid_citations=invalid,
+        replaced=False,
+    )
