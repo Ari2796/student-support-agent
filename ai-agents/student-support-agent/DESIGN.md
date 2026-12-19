@@ -63,4 +63,7 @@ Not modified (core scope only; SPEC-09 is stretch).
 
 ## 7. Known weaknesses
 
-*(To be filled in after core traces are recorded.)*
+- **Offline model keyword heuristics:** The built-in `offline` model matches keywords instead of reasoning, so asking *"What is the minimum attendance needed to write exams?"* also triggers `check_timetable`, and its replies dump raw JSON/truncated excerpts (220 chars) instead of polished prose.
+- **No query routing or context-window trimming yet:** Stretch specs **SPEC-07** (eligibility workflow), **SPEC-08** (context window management), **SPEC-09** (robust voice turns), and **SPEC-10** (routing/escalation) are not implemented in this core submission.
+- **Lexical/hashing embeddings:** `HashingEmbedder` does not understand true synonyms (e.g., *"tuition"* vs. *"fee"*) the way a sentence-transformer model would; BM25 helps exact terms, but paraphrased queries can still score low.
+- **Single-turn citation allowance:** Grounding allows only citations returned by `search_policy` during the **same turn**, so if a follow-up turn re-cites an earlier turn's chunk without re-retrieving it, the citation is stripped.

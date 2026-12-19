@@ -1,0 +1,133 @@
+{
+  "schema_version": "1.1",
+  "run_id": "dfbf6ad25c264d009142d6b6aabd4fee",
+  "session_id": "9822d6a5afeb",
+  "student_id": "BIT2023CS045",
+  "started_at": "2026-12-19T18:08:01.161+00:00",
+  "prompt_version": "system-v1",
+  "llm": {
+    "provider": "offline",
+    "model": null,
+    "endpoint": null
+  },
+  "user_input": "Show my exam timetable",
+  "route": null,
+  "events": [
+    {
+      "type": "tools_offered",
+      "at": "2026-12-19T18:08:01.161+00:00",
+      "tools": [
+        "search_policy",
+        "get_student_profile",
+        "check_fee_status",
+        "check_timetable",
+        "check_lab_records",
+        "check_exam_eligibility",
+        "list_my_tickets",
+        "create_ticket",
+        "request_leave",
+        "request_bonafide_certificate"
+      ]
+    },
+    {
+      "type": "llm_call",
+      "at": "2026-12-19T18:08:01.161+00:00",
+      "step": 0,
+      "text": null,
+      "tool_calls": [
+        {
+          "id": "offline_1",
+          "name": "check_timetable",
+          "arguments": {}
+        },
+        {
+          "id": "offline_2",
+          "name": "search_policy",
+          "arguments": {
+            "query": "show my exam timetable"
+          }
+        }
+      ],
+      "usage": {},
+      "response_id": null,
+      "model": null
+    },
+    {
+      "type": "tool_call",
+      "at": "2026-12-19T18:08:02.710+00:00",
+      "call_id": "offline_1",
+      "tool": "check_timetable",
+      "ok": false,
+      "attempts": 3,
+      "latency_ms": 1549.1,
+      "data": null,
+      "error": {
+        "code": "TOOL_UNAVAILABLE",
+        "message": "check_timetable is temporarily unavailable.",
+        "retryable": false,
+        "fallback": "Tell the student this campus system is temporarily unavailable right now, suggest trying again shortly, and offer to raise a support ticket."
+      },
+      "events": [
+        {
+          "type": "retry",
+          "attempt": 1,
+          "error": "TOOL_TIMEOUT",
+          "delay_s": 0.5
+        },
+        {
+          "type": "retry",
+          "attempt": 2,
+          "error": "TOOL_TIMEOUT",
+          "delay_s": 1.0
+        }
+      ]
+    },
+    {
+      "type": "tool_call",
+      "at": "2026-12-19T18:08:02.724+00:00",
+      "call_id": "offline_2",
+      "tool": "search_policy",
+      "ok": true,
+      "attempts": 1,
+      "latency_ms": 13.0,
+      "data": {
+        "query": "show my exam timetable",
+        "found": true,
+        "results": [
+          {
+            "citation": "academic_regulations#5-end-semester-examination-schedule:0",
+            "source": "academic_regulations",
+            "source_title": "Academic Regulations",
+            "section": "5. End-Semester Examination Schedule",
+            "text": "The Controller of Examinations publishes the end-semester timetable at least three weeks before the first examination. Practical examinations are usually scheduled before theory examinations. Any change to the schedule is announced on the student portal and by email.",
+            "score": 0.2411
+          }
+        ]
+      },
+      "error": null,
+      "events": []
+    },
+    {
+      "type": "llm_call",
+      "at": "2026-12-19T18:08:02.724+00:00",
+      "step": 1,
+      "text": "Here is what I found:\n- check_timetable: failed (TOOL_UNAVAILABLE).\n- The Controller of Examinations publishes the end-semester timetable at least three weeks before the first examination. Practical examinations are usually scheduled before theory examinations. Any change to the schedule i [academic_regulations#5-end-semester-examination-schedule:0]",
+      "tool_calls": [],
+      "usage": {},
+      "response_id": null,
+      "model": null
+    },
+    {
+      "type": "grounding",
+      "at": "2026-12-19T18:08:02.724+00:00",
+      "valid_citations": [
+        "academic_regulations#5-end-semester-examination-schedule:0"
+      ],
+      "invalid_citations": [],
+      "replaced": false
+    }
+  ],
+  "final_reply": "Here is what I found:\n- check_timetable: failed (TOOL_UNAVAILABLE).\n- The Controller of Examinations publishes the end-semester timetable at least three weeks before the first examination. Practical examinations are usually scheduled before theory examinations. Any change to the schedule i [academic_regulations#5-end-semester-examination-schedule:0]",
+  "status": "answered",
+  "finished_at": "2026-12-19T18:08:02.724+00:00"
+}
