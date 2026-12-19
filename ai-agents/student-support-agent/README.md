@@ -224,13 +224,13 @@ the next module evaluates this system from them.
 
 ## My notes
 
-Completed all six core specs (**SPEC-01** through **SPEC-06**) offline (`LLM_PROVIDER=offline`, default retriever switched to `hybrid`), verified the four core traces in `logs/`, and documented the design and trade-offs in `DESIGN.md`.
+Completed all six core specs (**SPEC-01** through **SPEC-06**) and all four stretch specs (**SPEC-07** through **SPEC-10**) offline (`LLM_PROVIDER=offline`, default retriever switched to `hybrid`), verified the four core traces in `logs/`, and documented the design and trade-offs in `DESIGN.md`. All 130 automated tests pass.
 
 ### Sample commands
 
 ```powershell
-# Run core tests
-pytest tests/test_existing_behavior.py tests/test_nexus_client.py tests/test_trace_checker.py tests/test_spec_01_student_data_isolation.py tests/test_spec_02_chunking.py tests/test_spec_03_agent_loop.py tests/test_spec_04_approval.py tests/test_spec_05_hybrid_retrieval.py tests/test_spec_06_resilient_tools.py
+# Run all tests (core + stretch)
+pytest
 
 # Lint and trace checks
 ruff check .
@@ -247,4 +247,4 @@ python -m support_agent chat --student BIT2023CS045
 - **Offline model limits:** Because `llm/offline.py` is keyword-based, policy questions that mention words like `"exams"` can still trigger `check_timetable`, and replies truncate policy excerpts instead of summarizing them cleanly.
 - **Synonyms in retrieval:** `HashingEmbedder` does not capture semantic synonyms, so paraphrased queries without shared terms can miss relevant sections.
 - **Follow-up citations:** `verify_citations()` only allows citations retrieved in the current turn, so re-citing an earlier turn's passage without re-searching strips that citation.
-- **Stretch features not claimed:** `SPEC-07` to `SPEC-10` are left unimplemented in this core submission.
+- **Live voice trace optional:** `SPEC-09` passes all unit tests offline, while recording `02_voice_query.json` with a real STT engine requires installing `.[voice]`.

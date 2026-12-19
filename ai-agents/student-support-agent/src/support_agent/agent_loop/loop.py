@@ -14,7 +14,12 @@ import json
 from dataclasses import dataclass, field
 from datetime import date
 
-from support_agent.agent_loop.router import Router
+from support_agent.agent_loop.router import (
+    CLARIFY_REPLY,
+    ESCALATION_REPLY,
+    ROUTE_TOOLS,
+    Router,
+)
 from support_agent.campus_data import CampusData
 from support_agent.guardrails.approval import (
     ApprovalGate,
@@ -99,16 +104,45 @@ class Agent:
         ctx = self._tool_context(session, trace)
         tools_used: list[str] = []
         allowed_citations: set[str] = set()
+        route_name: str | None = None
 
         if session.pending_action is not None:
+            route_name = session.active_route
             early = self._resolve_pending(session, user_text, ctx, trace, tools_used)
             if early is not None:
                 return early
+            session.active_route = None
         else:
             session.history.append(user_message(user_text))
+            if self.router is not None:
+                decision = self.router.route(user_text)
+                trace.set(
+                    "route",
+                    {
+                        "route": decision.route,
+                        "confidence": decision.confidence,
+                        "reason": decision.reason,
+                        "attempts": decision.attempts,
+                    },
+                )
+                if decision.route == "clarify":
+                    session.history.append({"role": "assistant", "content": CLARIFY_REPLY})
+                    return self._finish(trace, CLARIFY_REPLY, "clarify", tools_used=tools_used)
+                if decision.route == "escalate":
+                    escalation = self.memory.create_escalation(
+                        session.student_id, decision.reason, user_text
+                    )
+                    reply = ESCALATION_REPLY.format(escalation_id=escalation["escalation_id"])
+                    session.history.append({"role": "assistant", "content": reply})
+                    return self._finish(trace, reply, "escalated", tools_used=tools_used)
+                route_name = decision.route
 
         system = self._render_system(session)
-        tools = self.registry.schemas()
+        tools = (
+            self.registry.schemas(list(ROUTE_TOOLS[route_name]))
+            if route_name in ROUTE_TOOLS
+            else self.registry.schemas()
+        )
         trace.event("tools_offered", tools=[t["name"] for t in tools])
 
         for step in range(self.max_steps):
@@ -179,6 +213,7 @@ class Agent:
                 session.history.append(tool_message(call.id, call.name, result.content()))
 
             if pending is not None:
+                session.active_route = route_name
                 return self._finish(
                     trace,
                     approval_question(pending),
